@@ -3965,6 +3965,7 @@
             const [koreaStockApiKey, setKoreaStockApiKey] = useState(() => initialKoreaApiKeys.stock);
             const [koreaEtfApiKey, setKoreaEtfApiKey] = useState(() => initialKoreaApiKeys.etf);
             const [marketRefreshState, setMarketRefreshState] = useState({ loading: false, message: '' });
+            const [showMarketData, setShowMarketData] = useState(false);
             const [activeTab, setActiveTab] = useState('general'); // general, owners, groups, categories, assets, authors
 
             // State for management tabs
@@ -3986,6 +3987,7 @@
             const [showAssetModal, setShowAssetModal] = useState(false);
 
             useMobileEdgeSwipeBack(() => {
+                if (showMarketData) { setShowMarketData(false); return; }
                 if (activeTab !== 'general') setActiveTab('general');
                 else setTab('home');
             });
@@ -4282,6 +4284,7 @@
                                             <label className="settings-market-key-field"><span>국내 ETF</span><input type="password" value={koreaEtfApiKey} onChange={e => setKoreaEtfApiKey(e.target.value)} placeholder="증권상품시세정보 서비스키" autoComplete="off" /></label>
                                             <div className="settings-inline-form settings-market-api-form">
                                                 <button type="button" onClick={refreshMarketPrices} disabled={marketRefreshState.loading}>{marketRefreshState.loading ? '조회 중…' : '시세 갱신'}</button>
+                                                <button type="button" onClick={() => setShowMarketData(true)}>최근 수신 데이터</button>
                                                 <button className="primary" onClick={saveMarketApiKey}>저장</button>
                                                 {(marketApiKey || koreaStockApiKey || koreaEtfApiKey) && <button onClick={clearMarketApiKey}>삭제</button>}
                                             </div>
@@ -4591,6 +4594,23 @@ service cloud.firestore {
                             )}
                         </div>
                     </div>
+                    {showMarketData && <div className="market-data-overlay" role="presentation" onClick={() => setShowMarketData(false)}>
+                        <section className="market-data-dialog" role="dialog" aria-modal="true" aria-labelledby="market-data-title" onClick={event => event.stopPropagation()}>
+                            <header><div><h3 id="market-data-title">최근 수신 데이터</h3><p>현재 저장된 종목별 시세입니다. 새로 조회하지 않습니다.</p></div><button type="button" onClick={() => setShowMarketData(false)} aria-label="닫기"><Icon name="x" size={22} /></button></header>
+                            <div className="market-data-list">
+                                {data.assets.filter(asset => asset.type === 'Stock').flatMap(asset => getStockHoldings(asset).filter(holding => holding.symbol).map(holding => {
+                                    const hasPrice = holding.previousClose !== '' && holding.previousClose != null && Number(holding.previousClose) > 0;
+                                    const updated = holding.quoteUpdatedAt ? new Date(holding.quoteUpdatedAt) : null;
+                                    const updatedLabel = updated && !Number.isNaN(updated.getTime()) ? updated.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '기록 없음';
+                                    const provider = holding.priceProvider === 'data.go.kr' ? '공공데이터포털' : holding.priceProvider === 'twelve-data' ? 'Twelve Data' : (holding.priceProvider || '기록 없음');
+                                    return <article className="market-data-item" key={`${asset.id}-${holding.id}`}>
+                                        <div className="market-data-item-heading"><div><strong>{holding.stockName || holding.symbol}</strong><small>{holding.stockName ? `${holding.symbol} · ` : ''}{asset.name}</small></div><span className={hasPrice ? 'market-data-badge' : 'market-data-badge missing'}>{hasPrice ? '저장됨' : '시세 없음'}</span></div>
+                                        <dl><div><dt>전일 종가</dt><dd>{hasPrice ? `${Number(holding.previousClose).toLocaleString('ko-KR', { maximumFractionDigits: 6 })} ${holding.currency || '통화 미기록'}` : '없음'}</dd></div><div><dt>시세 기준일</dt><dd>{holding.priceDate || '기록 없음'}</dd></div><div><dt>환율 (원)</dt><dd>{holding.exchangeRate !== '' && holding.exchangeRate != null ? Number(holding.exchangeRate).toLocaleString('ko-KR', { maximumFractionDigits: 6 }) : '기록 없음'}</dd></div><div><dt>수신 시각 (한국)</dt><dd>{updatedLabel}</dd></div><div><dt>출처</dt><dd>{provider}</dd></div></dl>
+                                    </article>;
+                                })).concat(data.assets.filter(asset => asset.type === 'Stock').some(asset => getStockHoldings(asset).some(holding => holding.symbol)) ? [] : [<p className="market-data-empty" key="empty">등록된 주식 종목이 없습니다.</p>])}
+                            </div>
+                        </section>
+                    </div>}
                     {showAssetModal && <AssetModal data={data} setData={setData} onClose={() => setShowAssetModal(false)} editItem={editingAsset} syncToCloud={syncToCloud} />}
                 </div>
             );
