@@ -998,9 +998,24 @@
         function ChartBar({ chartId, series, colors, labels, height, horizontal = false, targetValue = 0, targetLabel = '실적', fitValueRange = false }) {
             const ref = React.useRef(null);
             const chartRef = React.useRef(null);
+            const [chartFailed, setChartFailed] = useState(false);
+
+            const destroyChart = () => {
+                const chart = chartRef.current;
+                chartRef.current = null;
+                try {
+                    chart?.destroy();
+                } catch (error) {
+                    console.warn('차트를 정리하지 못했습니다.', chartId, error);
+                }
+            };
 
             React.useEffect(() => {
-                if (!ref.current || !window.ApexCharts) return;
+                if (!ref.current) return;
+                if (!window.ApexCharts) {
+                    setChartFailed(true);
+                    return;
+                }
                 const numericTarget = Number(targetValue || 0);
                 const seriesMaximum = Math.max(0, ...series.flatMap(item => (item.data || []).map(value => Number(value || 0))));
                 const targetAxisMaximum = numericTarget > 0 ? Math.ceil(Math.max(seriesMaximum, numericTarget) * 1.12) : undefined;
@@ -1043,8 +1058,7 @@
                         decimalsInFloat: 0
                     },
                     dataLabels: { enabled: false },
-                    stroke: fitValueRange ? { curve: 'straight', width: 3 } : undefined,
-                    markers: fitValueRange ? { size: 3 } : undefined,
+                    ...(fitValueRange ? { stroke: { curve: 'straight', width: 3 }, markers: { size: 3 } } : {}),
                     grid: { borderColor: '#e1e4e8', strokeDashArray: 3 },
                     tooltip: {
                         theme: 'light',
@@ -1066,24 +1080,38 @@
                     legend: { show: series.length > 1, position: 'top', labels: { colors: '#57606a' } }
                 };
 
-                if (chartRef.current) {
-                    chartRef.current.clearAnnotations();
-                    chartRef.current.updateOptions(options, true, true);
-                    chartRef.current.updateSeries(series);
-                } else {
-                    chartRef.current = new window.ApexCharts(ref.current, options);
-                    chartRef.current.render();
-                }
-            }, [series, labels, colors, height, horizontal, targetValue, targetLabel, fitValueRange]);
+                let active = true;
+                const handleChartError = error => {
+                    if (!active) return;
+                    console.warn('차트를 표시하지 못했습니다.', chartId, error);
+                    destroyChart();
+                    setChartFailed(true);
+                };
 
-            React.useEffect(() => () => {
-                if (chartRef.current) {
-                    chartRef.current.destroy();
-                    chartRef.current = null;
+                try {
+                    let pending;
+                    if (chartRef.current) {
+                        chartRef.current.clearAnnotations();
+                        pending = chartRef.current.updateOptions(options, true, true);
+                    } else {
+                        chartRef.current = new window.ApexCharts(ref.current, options);
+                        pending = chartRef.current.render();
+                    }
+                    Promise.resolve(pending).then(() => {
+                        if (active) setChartFailed(false);
+                    }).catch(handleChartError);
+                } catch (error) {
+                    handleChartError(error);
                 }
-            }, []);
+                return () => { active = false; };
+            }, [chartId, series, labels, colors, height, horizontal, targetValue, targetLabel, fitValueRange]);
 
-            return React.createElement('div', { ref: ref, id: chartId, style: { minHeight: `${height || 280}px` } });
+            React.useEffect(() => () => destroyChart(), [chartId]);
+
+            return <>
+                <div ref={ref} id={chartId} style={chartFailed ? undefined : { minHeight: `${height || 280}px` }} />
+                {chartFailed && <p className="dashboard-flow-note" role="status">차트를 표시하지 못했습니다.</p>}
+            </>;
         }
 
         function Dashboard({ data, setEdit, setShowModal, setEditAsset, setShowAssetModal, setTab, setSearchTerm, setTransactionMonth }) {
