@@ -995,7 +995,7 @@
         };
 
         // ApexCharts를 useRef + useEffect로 직접 렌더링하는 컴포넌트
-        function ChartBar({ chartId, series, colors, labels, height, horizontal = false, targetValue = 0, targetLabel = '실적' }) {
+        function ChartBar({ chartId, series, colors, labels, height, horizontal = false, targetValue = 0, targetLabel = '실적', fitValueRange = false }) {
             const ref = React.useRef(null);
             const chartRef = React.useRef(null);
 
@@ -1004,10 +1004,16 @@
                 const numericTarget = Number(targetValue || 0);
                 const seriesMaximum = Math.max(0, ...series.flatMap(item => (item.data || []).map(value => Number(value || 0))));
                 const targetAxisMaximum = numericTarget > 0 ? Math.ceil(Math.max(seriesMaximum, numericTarget) * 1.12) : undefined;
+                const values = series.flatMap(item => (item.data || []).filter(value => value !== null && value !== undefined && value !== '').map(Number)).filter(Number.isFinite);
+                const dataMin = values.length ? Math.min(...values) : 0;
+                const dataMax = values.length ? Math.max(...values) : 0;
+                const padding = dataMax === dataMin ? Math.max(Math.abs(dataMax) * 0.05, 1) : (dataMax - dataMin) * 0.1;
+                const fittedMin = Math.floor(dataMin >= 0 ? Math.max(0, dataMin - padding) : dataMin - padding);
+                const fittedMax = Math.ceil(dataMax + padding);
 
                 const options = {
                     chart: {
-                        type: 'bar',
+                        type: fitValueRange ? 'line' : 'bar',
                         height: height || 280,
                         toolbar: { show: false },
                         background: 'transparent',
@@ -1032,11 +1038,13 @@
                             formatter: (v) => Number.isFinite(v) ? Math.floor(v).toLocaleString() : '0',
                             style: { colors: '#57606a' }
                         },
-                        ...(targetAxisMaximum ? { max: targetAxisMaximum } : {}),
-                        forceNiceScale: true,
+                        ...(fitValueRange ? { min: fittedMin, max: fittedMax, tickAmount: 4 } : (targetAxisMaximum ? { max: targetAxisMaximum } : {})),
+                        forceNiceScale: !fitValueRange,
                         decimalsInFloat: 0
                     },
                     dataLabels: { enabled: false },
+                    stroke: fitValueRange ? { curve: 'straight', width: 3 } : undefined,
+                    markers: fitValueRange ? { size: 3 } : undefined,
                     grid: { borderColor: '#e1e4e8', strokeDashArray: 3 },
                     tooltip: {
                         theme: 'light',
@@ -1066,7 +1074,7 @@
                     chartRef.current = new window.ApexCharts(ref.current, options);
                     chartRef.current.render();
                 }
-            }, [series, labels, colors, height, horizontal, targetValue, targetLabel]);
+            }, [series, labels, colors, height, horizontal, targetValue, targetLabel, fitValueRange]);
 
             React.useEffect(() => () => {
                 if (chartRef.current) {
@@ -1700,7 +1708,9 @@
                                 colors={['#0969da']}
                                 labels={annualData.labels}
                                 height={260}
+                                fitValueRange
                             />
+                            <p className="dashboard-flow-note">자산 변화가 잘 보이도록 세로축 범위를 데이터에 맞췄습니다.</p>
                         </section>
                         <section className="dashboard-chart-card">
                             <div className="dashboard-chart-heading">
