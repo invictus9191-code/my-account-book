@@ -6325,3 +6325,12 @@ textarea:focus {
 .market-data-badge { flex-shrink: 0; padding: 3px 8px; border-radius: 20px; background: #173d29; color: #7ee787; font-size: .72rem; }
 .market-data-badge.missing { background: #492c17; color: #ffa657; }
 .market-data-empty { padding: 24px; text-align: center; color: #8b949e; }
+.shopping-add-form { display: flex; gap: 8px; margin: 18px 0; }
+.shopping-add-form input { min-width: 0; flex: 1; border: 1px solid #d8dee4; border-radius: 12px; padding: 12px; background: #fff; color: #24292f; }
+.shopping-add-form button { display: inline-flex; align-items: center; gap: 4px; padding: 10px 14px; border-radius: 12px; background: #287bd4; color: #fff; white-space: nowrap; }
+.shopping-add-form button:disabled { opacity: .5; }
+.shopping-list { overflow: hidden; border: 1px solid #e5e9ee; border-radius: 18px; background: #fff; }
+.shopping-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #edf0f2; color: #31373d; }
+.shopping-row:last-child { border-bottom: 0; }
+.shopping-row span { overflow-wrap: anywhere; }
+.shopping-row button { flex-shrink: 0; padding: 8px; background: transparent; color: #c94451; }

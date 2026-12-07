@@ -1831,7 +1831,7 @@
 
             const homeMenuItems = [
                 { label: '반복', icon: 'repeat', color: '#6b7ff2', tab: 'recurring' },
-                { label: '레시피', icon: 'utensils', color: '#ee7a3a', tab: 'recipes', count: (data.recipes || []).length },
+                { label: '장보기', icon: 'shopping-basket', color: '#ee7a3a', tab: 'shopping', count: (data.shoppingItems || []).length },
                 { label: '설정', icon: 'settings', color: '#6f7782', tab: 'settings' }
             ];
 
@@ -1895,6 +1895,38 @@
                     </div>
                 </div>
             );
+        }
+
+        function ShoppingPage({ data, setData, syncToCloud, setTab, isConnected }) {
+            const [name, setName] = useState('');
+            const items = Array.isArray(data.shoppingItems) ? data.shoppingItems : [];
+            useMobileEdgeSwipeBack(() => setTab('home'));
+            const addItem = event => {
+                event.preventDefault();
+                const value = name.trim();
+                if (!value) return;
+                if (!isConnected) { alert('Firebase 연동이 필요합니다.'); return; }
+                const id = window.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+                const newData = { ...data, shoppingItems: [...items, { id, name: value }] };
+                setData(newData);
+                syncToCloud(newData, data);
+                setName('');
+            };
+            const deleteItem = item => {
+                if (!isConnected) { alert('Firebase 연동이 필요합니다.'); return; }
+                if (!confirm(`'${item.name}' 항목을 삭제하시겠습니까?`)) return;
+                const newData = { ...data, shoppingItems: items.filter(existing => existing.id !== item.id) };
+                setData(newData);
+                syncToCloud(newData, data);
+            };
+            return <div className="recipe-page shopping-page fade-in">
+                <div className="recipe-toolbar"><button className="transaction-round-button" onClick={() => setTab('home')} aria-label="홈으로 돌아가기"><Icon name="chevron-left" size={20} /></button><strong>장보기</strong><span /></div>
+                <form className="shopping-add-form" onSubmit={addItem}><input value={name} onChange={event => setName(event.target.value)} placeholder="필요한 물품을 입력하세요" aria-label="장보기 항목" maxLength={120} /><button type="submit" disabled={!name.trim()}><Icon name="plus" size={18} /> 추가</button></form>
+                <section className="shopping-list" aria-label="장보기 목록">
+                    {items.map(item => <div className="shopping-row" key={item.id}><span>{item.name}</span><button type="button" onClick={() => deleteItem(item)} aria-label={`${item.name} 삭제`}><Icon name="trash-2" size={19} /></button></div>)}
+                    {!items.length && <div className="recipe-empty"><Icon name="shopping-basket" size={31} /><strong>장보기 목록이 비어 있어요</strong><p>필요한 물품을 추가해보세요.</p></div>}
+                </section>
+            </div>;
         }
 
         function RecipeEditor({ data, categories, defaultCategoryId, editRecipe, setData, syncToCloud, onClose }) {
@@ -4272,7 +4304,7 @@
                 <div className="settings-page fade-in">
                     <div className="settings-shell">
                         <div className="settings-tabs">
-                            {[{ id: 'general', label: '일반/백업' }, { id: 'owners', label: '소유자' }, { id: 'groups', label: '자산 그룹' }, { id: 'assetTypes', label: '자산 유형' }, { id: 'assets', label: '자산 목록' }, { id: 'categories', label: '카테고리' }, { id: 'recipeCategories', label: '레시피 분류' }, { id: 'authors', label: '작성자 약칭' }].map(t => (
+                            {[{ id: 'general', label: '일반/백업' }, { id: 'owners', label: '소유자' }, { id: 'groups', label: '자산 그룹' }, { id: 'assetTypes', label: '자산 유형' }, { id: 'assets', label: '자산 목록' }, { id: 'categories', label: '카테고리' }, { id: 'authors', label: '작성자 약칭' }].map(t => (
                                 <button key={t.id} className={activeTab === t.id ? 'active' : ''} onClick={() => setActiveTab(t.id)}>
                                     {t.label}
                                 </button>
@@ -5000,7 +5032,7 @@ service cloud.firestore {
                 home: '홈',
                 dashboard: '대시보드',
                 recurring: '반복',
-                recipes: '레시피',
+                shopping: '장보기',
                 transactions: '거래 내역',
                 assets: '자산 현황',
                 settings: '설정'
@@ -5008,10 +5040,10 @@ service cloud.firestore {
 
             return (
                 <React.Fragment>
-                    <div className={`mobile-header ${tab === 'home' ? 'home-mobile-header' : ''} ${tab === 'dashboard' ? 'dashboard-mobile-header' : ''} ${tab === 'recurring' ? 'recurring-mobile-header' : ''} ${tab === 'recipes' ? 'recipes-mobile-header' : ''} ${tab === 'transactions' ? 'transactions-mobile-header' : ''} ${tab === 'assets' ? 'assets-mobile-header' : ''}`}>
+                    <div className={`mobile-header ${tab === 'home' ? 'home-mobile-header' : ''} ${tab === 'dashboard' ? 'dashboard-mobile-header' : ''} ${tab === 'recurring' ? 'recurring-mobile-header' : ''} ${tab === 'shopping' ? 'recipes-mobile-header' : ''} ${tab === 'transactions' ? 'transactions-mobile-header' : ''} ${tab === 'assets' ? 'assets-mobile-header' : ''}`}>
                         <button onClick={() => setSidebarOpen(true)} style={{ background: 'transparent', color: 'var(--text-primary)', padding: '0.4rem' }}><Icon name="menu" size={24} /></button>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
-                            <Icon name={tab === 'home' ? 'home' : tab === 'dashboard' ? 'layout-dashboard' : tab === 'recurring' ? 'repeat' : tab === 'recipes' ? 'utensils' : tab === 'transactions' ? 'list' : tab === 'assets' ? 'wallet' : 'settings'} size={24} className="mobile-hide" />
+                            <Icon name={tab === 'home' ? 'home' : tab === 'dashboard' ? 'layout-dashboard' : tab === 'recurring' ? 'repeat' : tab === 'shopping' ? 'shopping-basket' : tab === 'transactions' ? 'list' : tab === 'assets' ? 'wallet' : 'settings'} size={24} className="mobile-hide" />
                             <h2 style={{ fontSize: '1.2rem' }}>{tabTitles[tab] || 'Smart Finance'}</h2>
                             <div className={`connection-status ${isConnected ? 'connected' : 'disconnected'}`} style={{ marginLeft: 'auto' }}>
                                 <div className="connection-dot"></div>
@@ -5035,7 +5067,7 @@ service cloud.firestore {
                         <div className={`nav-item ${tab === 'dashboard' ? 'active' : ''}`} onClick={() => menuClick('dashboard')}><Icon name="layout-dashboard" /> 대시보드</div>
                         <div className={`nav-item ${tab === 'transactions' ? 'active' : ''}`} onClick={() => menuClick('transactions')}><Icon name="list" /> 거래 내역</div>
                         <div className={`nav-item ${tab === 'assets' ? 'active' : ''}`} onClick={() => menuClick('assets')}><Icon name="wallet" /> 자산 현황</div>
-                        <div className={`nav-item ${tab === 'recipes' ? 'active' : ''}`} onClick={() => menuClick('recipes')}><Icon name="utensils" /> 레시피</div>
+                        <div className={`nav-item ${tab === 'shopping' ? 'active' : ''}`} onClick={() => menuClick('shopping')}><Icon name="shopping-basket" /> 장보기</div>
                         <div className={`nav-item ${tab === 'settings' ? 'active' : ''}`} onClick={() => menuClick('settings')}><Icon name="settings" /> 설정</div>
                         <div className="user-profile">{user ? <button onClick={handleSignOut} className="auth-btn" style={{ background: 'transparent', color: '#8b949e' }}><Icon name="log-out" size={16} /> 로그아웃</button> : <button className="auth-btn login" onClick={() => { if (!fbConfig) setTab('settings'); else firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()); }}><Icon name="log-in" size={16} /> 로그인</button>}</div>
                     </div>
@@ -5043,7 +5075,7 @@ service cloud.firestore {
                         {tab === 'home' && <HomePage data={data} setTab={setTab} setEdit={setEdit} setShowModal={setShowModal} isConnected={isConnected} onNavigate={menuClick} hideAssetAmounts={hideAssetAmounts} setHideAssetAmounts={setHideAssetAmounts} />}
                         {tab === 'dashboard' && <Dashboard data={data} setEdit={setEdit} setShowModal={setShowModal} setEditAsset={setEditAsset} setShowAssetModal={setShowAssetModal} setTab={setTab} setSearchTerm={setSearchTerm} setTransactionMonth={setTransactionMonth} />}
                         {tab === 'recurring' && <RecurringPage data={data} setData={setData} syncToCloud={syncToCloud} setTab={setTab} user={user} isConnected={isConnected} />}
-                        {tab === 'recipes' && <RecipePage data={data} setData={setData} syncToCloud={syncToCloud} setTab={setTab} isConnected={isConnected} />}
+                        {tab === 'shopping' && <ShoppingPage data={data} setData={setData} syncToCloud={syncToCloud} setTab={setTab} isConnected={isConnected} />}
                         {tab === 'transactions' && <TransactionPage data={data} setData={setData} setEdit={setEdit} setShowModal={setShowModal} syncToCloud={syncToCloud} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isConnected={isConnected} authorFilter={transactionAuthorFilter} setAuthorFilter={setTransactionAuthorFilter} transactionMonth={transactionMonth} setTransactionMonth={setTransactionMonth} transactionAssetId={transactionAssetId} setTransactionAssetId={setTransactionAssetId} setTab={setTab} backTab={transactionBackTab} showMobileSearch={showMobileSearch} setShowMobileSearch={setShowMobileSearch} />}
                         {tab === 'assets' && <AssetManagementPage data={data} setData={setData} syncToCloud={syncToCloud} setEdit={setEdit} setShowModal={setShowModal} setTab={setTab} setSearchTerm={setSearchTerm} setTransactionAssetId={setTransactionAssetId} setEditAsset={setEditAsset} setShowAssetModal={setShowAssetModal} hideAssetAmounts={hideAssetAmounts} />}
                         {tab === 'settings' && <Settings data={data} setData={setData} fbConfig={fbConfig} syncToCloud={syncToCloud} user={user} isConnected={isConnected} cloudDataStatus={cloudDataStatus} initializeCloudData={initializeCloudData} setTab={setTab} />}
