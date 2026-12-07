@@ -1022,9 +1022,17 @@
                 const values = series.flatMap(item => (item.data || []).filter(value => value !== null && value !== undefined && value !== '').map(Number)).filter(Number.isFinite);
                 const dataMin = values.length ? Math.min(...values) : 0;
                 const dataMax = values.length ? Math.max(...values) : 0;
-                const padding = dataMax === dataMin ? Math.max(Math.abs(dataMax) * 0.05, 1) : (dataMax - dataMin) * 0.1;
-                const fittedMin = Math.floor(dataMin >= 0 ? Math.max(0, dataMin - padding) : dataMin - padding);
-                const fittedMax = Math.ceil(dataMax + padding);
+                const millionWon = 1_000_000;
+                const padding = dataMax === dataMin ? millionWon / 2 : (dataMax - dataMin) * 0.1;
+                const paddedMin = dataMin >= 0 ? Math.max(0, dataMin - padding) : dataMin - padding;
+                const paddedMax = dataMax + padding;
+                // Keep about four intervals, each a whole multiple of one million won.
+                const desiredStep = Math.max(millionWon, (paddedMax - paddedMin) / 4);
+                const magnitude = 10 ** Math.floor(Math.log10(desiredStep));
+                const tickStep = [1, 2, 5, 10].find(multiplier => multiplier * magnitude >= desiredStep) * magnitude;
+                const fittedMin = Math.floor(paddedMin / tickStep) * tickStep;
+                const fittedMax = Math.ceil(paddedMax / tickStep) * tickStep;
+                const fittedTickAmount = (fittedMax - fittedMin) / tickStep;
 
                 const options = {
                     chart: {
@@ -1050,10 +1058,10 @@
                         labels: { style: { colors: '#57606a', fontSize: '11px' }, maxWidth: 88 }
                     } : {
                         labels: {
-                            formatter: (v) => Number.isFinite(v) ? Math.floor(v).toLocaleString() : '0',
+                            formatter: value => Number.isFinite(value) ? (fitValueRange ? Math.round(value) : Math.floor(value)).toLocaleString('ko-KR') : '0',
                             style: { colors: '#57606a' }
                         },
-                        ...(fitValueRange ? { min: fittedMin, max: fittedMax, tickAmount: 4 } : (targetAxisMaximum ? { max: targetAxisMaximum } : {})),
+                        ...(fitValueRange ? { min: fittedMin, max: fittedMax, tickAmount: fittedTickAmount } : (targetAxisMaximum ? { max: targetAxisMaximum } : {})),
                         forceNiceScale: !fitValueRange,
                         decimalsInFloat: 0
                     },
@@ -1738,7 +1746,6 @@
                                 height={260}
                                 fitValueRange
                             />
-                            <p className="dashboard-flow-note">자산 변화가 잘 보이도록 세로축 범위를 데이터에 맞췄습니다.</p>
                         </section>
                         <section className="dashboard-chart-card">
                             <div className="dashboard-chart-heading">
