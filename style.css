@@ -707,12 +707,39 @@ table {
 }
 
 .dashboard-toolbar {
-  grid-template-columns: 42px 1fr auto;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
   margin: 0;
 }
 
-.dashboard-toolbar .transaction-month-control {
+.dashboard-month-navigation {
   justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dashboard-month-navigation .transaction-month-control {
+  position: static;
+  transform: none;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+
+.dashboard-month-arrow {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #57606a;
+}
+
+.dashboard-month-arrow:hover,
+.dashboard-month-arrow:focus-visible {
+  background: #eef2f6;
 }
 
 .dashboard-back-button {

@@ -1158,6 +1158,10 @@
             });
             const [showMonthPicker, setShowMonthPicker] = useState(false);
             const selectedMonthRef = React.useRef(null);
+            const moveSelectedMonth = offset => setSelectedMonth(current => {
+                const [year, month] = current.split('-').map(Number);
+                return formatLocalDate(new Date(year, month - 1 + offset, 1)).slice(0, 7);
+            });
             const [view, setView] = useState('main'); // main, income_detail, expense_detail, asset_detail, asset_flow_detail, category_list
             const [selectedId, setSelectedId] = useState(null); // categoryId or assetGroupId
             const [chartType, setChartType] = useState('income_expense'); // income_expense or savings
@@ -1651,9 +1655,13 @@
                     <section className="transaction-calendar-card dashboard-calendar-card">
                         <div className="transaction-toolbar dashboard-toolbar">
                             <button className="transaction-round-button dashboard-back-button" onClick={() => setTab('home')} aria-label="홈으로 돌아가기"><Icon name="chevron-left" size={20} /></button>
-                            <button className="transaction-month-control" onClick={() => setShowMonthPicker(true)} aria-haspopup="dialog" aria-expanded={showMonthPicker}>
-                                <strong>{selectedMonth.split('-')[0]}년 {Number(selectedMonth.split('-')[1])}월</strong>
-                            </button>
+                            <div className="dashboard-month-navigation" role="group" aria-label="대시보드 조회 월">
+                                <button type="button" className="dashboard-month-arrow" onClick={() => moveSelectedMonth(-1)} aria-label="이전 달"><Icon name="chevron-left" size={16} /></button>
+                                <button type="button" className="transaction-month-control" onClick={() => setShowMonthPicker(true)} aria-haspopup="dialog" aria-expanded={showMonthPicker}>
+                                    <strong aria-live="polite">{selectedMonth.split('-')[0]}년 {Number(selectedMonth.split('-')[1])}월</strong>
+                                </button>
+                                <button type="button" className="dashboard-month-arrow" onClick={() => moveSelectedMonth(1)} aria-label="다음 달"><Icon name="chevron-right" size={16} /></button>
+                            </div>
                         </div>
                     </section>
 
