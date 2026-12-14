@@ -3130,8 +3130,9 @@
                                         const bal = calculateAssetBalance(a.id, data.assets, data.transactions, undefined, data.stockTransactions);
                                         const debt = calculateAssetDebt(a, data.transactions);
                                         const isStock = a.type === 'Stock';
-                                        // 주식의 initialBalance에는 평가금액이 저장되므로 원금은 거래내역만 합산합니다.
-                                        const principal = isStock && isAssetActiveOn(a) ? calculateAssetTransactionNet(a, data.transactions, getAssetEvaluationDate()) : 0;
+                                        const principal = isStock && isAssetActiveOn(a)
+                                            ? Number(a.stockInitialPrincipal || 0) + calculateAssetTransactionNet(a, data.transactions, getAssetEvaluationDate())
+                                            : 0;
                                         const hasStockValuation = isStock && getStockHoldings(a).length > 0;
                                         const returnRate = hasStockValuation && principal > 0 ? ((bal - principal) / principal) * 100 : null;
                                         const returnLabel = returnRate === null ? '—' : `${returnRate > 0 ? '+' : ''}${returnRate.toFixed(2)}%`;
@@ -3549,6 +3550,11 @@
                 if (editItem?.type === 'RealEstate' && form.type !== 'RealEstate' && data.transactions.some(t => t.loanAssetId === editItem.id)) { alert('상환 거래가 연결된 자산은 유형을 변경할 수 없습니다.'); return; }
                 let preparedForm = { ...form };
                 if (form.type === 'Stock') {
+                    const initialPrincipal = Number(form.stockInitialPrincipal || 0);
+                    if (!Number.isSafeInteger(initialPrincipal) || initialPrincipal < 0) {
+                        alert('주식 초기 금액을 0 이상의 원 단위로 입력해주세요.');
+                        return;
+                    }
                     const holdings = getStockHoldings(form);
                     if (holdings.length === 0 || holdings.some(holding => !String(holding.symbol || '').trim() || Number(holding.quantity || 0) <= 0)) {
                         alert('모든 주식 종목의 코드와 수량을 입력해주세요.');
@@ -3558,11 +3564,16 @@
                         const quoteUpdatedAt = new Date(holding.quoteUpdatedAt || '').getTime();
                         return Number(holding.previousClose || 0) > 0 && Number.isFinite(quoteUpdatedAt) && Date.now() - quoteUpdatedAt < STOCK_QUOTE_MAX_AGE_MS;
                     });
-                    const valuation = allFresh
+                    const existingHoldings = editItem?.type === 'Stock' ? getStockHoldings(editItem) : [];
+                    const holdingsUnchanged = holdings.length === existingHoldings.length && holdings.every((holding, index) => {
+                        const existing = existingHoldings[index];
+                        return holding.symbol === existing.symbol && Number(holding.quantity) === Number(existing.quantity);
+                    });
+                    const valuation = allFresh || holdingsUnchanged
                         ? getStockAssetValuationFields(holdings.map(holding => ({ ...holding, symbol: String(holding.symbol).trim().toUpperCase(), quantity: Number(holding.quantity) })))
                         : await loadStockValuation(false);
                     if (!valuation) return;
-                    preparedForm = { ...preparedForm, ...valuation };
+                    preparedForm = { ...preparedForm, ...valuation, stockInitialPrincipal: initialPrincipal };
                 }
                 const formattedPriority = form.priority !== '' ? Number(form.priority) : 9999;
                 preparedForm.initialDebt = form.type === 'RealEstate' ? Number(form.currentDebt || 0) + data.transactions.reduce((sum, t) => sum + (t.type === 'Expense' && t.loanAssetId === editItem?.id ? Number(t.loanPrincipal || 0) : 0), 0) : 0;
@@ -3613,6 +3624,12 @@
                             <div className="form-row"><label>시작일자</label><input type="date" value={form.startDate || ''} onChange={e => setForm({ ...form, startDate: e.target.value })} /></div>
                             {form.type === 'Stock' ? (
                                 <div className="asset-stock-fields">
+                                    <div className="form-row">
+                                        <label htmlFor="stock-initial-principal">초기 금액</label>
+                                        <input id="stock-initial-principal" type="text" inputMode="numeric" placeholder="0원"
+                                            value={form.stockInitialPrincipal ? Number(form.stockInitialPrincipal).toLocaleString() : ''}
+                                            onChange={event => setForm({ ...form, stockInitialPrincipal: event.target.value.replace(/[^0-9]/g, '') })} />
+                                    </div>
                                     <div className="asset-stock-heading">
                                         <div><strong>보유 종목</strong><small>Twelve Data 종목 코드와 보유 수량을 입력하세요.</small></div>
                                         <button type="button" onClick={addStockHolding}><Icon name="plus" size={16} /> 종목 추가</button>
@@ -4666,19 +4683,20 @@ service cloud.firestore {
                                             <tbody>
                                                 {data.assets.slice().sort((a, b) => Number(a.priority || 9999) - Number(b.priority || 9999)).map(a => {
                                                     const bal = calculateAssetBalance(a.id, data.assets, data.transactions, undefined, data.stockTransactions);
+                                                    const initialAmount = Number((a.type === 'Stock' ? a.stockInitialPrincipal : a.initialBalance) || 0);
                                                     return (
                                                         <tr key={a.id}>
                                                             <td data-label="자산명" className="settings-asset-name-cell">
                                                                 <strong>{a.name}</strong>
                                                                 <span className="settings-asset-mobile-meta">{getAssetTypeLabel(a.type, data)} · {data.groups?.find(g => g.id === a.groupId)?.name || '미지정'} · {data.owners.find(o => o.id === a.ownerId)?.name || '소유자 미지정'}</span>
-                                                                <span className="settings-asset-mobile-meta">{a.startDate || '시작일 미설정'} · 우선순위 {a.priority !== undefined && a.priority !== 9999 ? a.priority : '-'} · 초기 {Number(a.initialBalance || 0).toLocaleString()}원</span>
+                                                                <span className="settings-asset-mobile-meta">{a.startDate || '시작일 미설정'} · 우선순위 {a.priority !== undefined && a.priority !== 9999 ? a.priority : '-'} · 초기 {initialAmount.toLocaleString()}원</span>
                                                             </td>
                                                             <td data-label="우선순위" className="settings-asset-desktop-detail">{a.priority !== undefined && a.priority !== 9999 ? a.priority : '-'}</td>
                                                             <td data-label="소유자" className="settings-asset-desktop-detail">{data.owners.find(o => o.id === a.ownerId)?.name}</td>
                                                             <td data-label="그룹" className="settings-asset-desktop-detail">{data.groups?.find(g => g.id === a.groupId)?.name || '-'}</td>
                                                             <td data-label="유형" className="settings-asset-desktop-detail">{getAssetTypeLabel(a.type, data)}</td>
                                                             <td data-label="시작일자" className="settings-asset-desktop-detail">{a.startDate || '-'}</td>
-                                                            <td data-label="초기금액" className="settings-asset-desktop-detail" style={{ color: '#8b949e' }}>{Number(a.initialBalance || 0).toLocaleString()}</td>
+                                                            <td data-label="초기금액" className="settings-asset-desktop-detail" style={{ color: '#8b949e' }}>{initialAmount.toLocaleString()}</td>
                                                             <td data-label="현재금액" className="settings-asset-current-balance" style={{ fontWeight: 600, color: '#58a6ff' }}>{bal.toLocaleString()}원</td>
                                                             <td data-label="관리" className="settings-asset-manage-cell">
                                                                 <button onClick={() => { setEditingAsset(a); setShowAssetModal(true); }} style={{ background: 'transparent', color: '#58a6ff', padding: '0.3rem' }}>수정</button>
