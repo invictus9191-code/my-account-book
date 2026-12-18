@@ -3130,20 +3130,14 @@
                                         const bal = calculateAssetBalance(a.id, data.assets, data.transactions, undefined, data.stockTransactions);
                                         const debt = calculateAssetDebt(a, data.transactions);
                                         const isStock = a.type === 'Stock';
-                                        const principal = isStock && isAssetActiveOn(a)
-                                            ? Number(a.stockInitialPrincipal || 0) + calculateAssetTransactionNet(a, data.transactions, getAssetEvaluationDate())
-                                            : 0;
                                         const hasStockValuation = isStock && getStockHoldings(a).length > 0;
-                                        const returnRate = hasStockValuation && principal > 0 ? ((bal - principal) / principal) * 100 : null;
-                                        const returnLabel = returnRate === null ? '—' : `${returnRate > 0 ? '+' : ''}${returnRate.toFixed(2)}%`;
                                         return (
                                             <div key={a.id} onClick={() => { setSearchTerm(a.name); setTransactionAssetId(a.id); setTab('transactions'); }} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 1rem', background: 'rgba(9, 105, 218, 0.1)', borderRadius: '6px', cursor: 'pointer', transition: 'background 0.15s' }} className="list-item">
                                                 <span className="asset-list-copy">
                                                     <span>{a.name}<Icon name="chevron-right" size={14} style={{ color: '#58a6ff', opacity: 0.7 }} /></span>
                                                 </span>
                                                 <span className="asset-amount-stack">
-                                                    <b>{hideAssetAmounts ? '금액숨김' : isStock ? (hasStockValuation ? `${bal.toLocaleString()}원 (${returnLabel})` : '평가금액 없음') : `${bal.toLocaleString()}원`}</b>
-                                                    {isStock && !hideAssetAmounts && <small aria-label={`원금 ${principal.toLocaleString()}원`}>({principal.toLocaleString()}원)</small>}
+                                                    <b>{hideAssetAmounts ? '금액숨김' : isStock && !hasStockValuation ? '평가금액 없음' : `${bal.toLocaleString()}원`}</b>
                                                     {a.type === 'RealEstate' && debt > 0 && <small>{hideAssetAmounts ? '금액숨김' : `부채 ${debt.toLocaleString()}원`}</small>}
                                                 </span>
                                             </div>
